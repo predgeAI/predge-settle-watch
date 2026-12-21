@@ -163,6 +163,8 @@ Release signing: set `SETTLEWATCH_UPLOAD_STORE_FILE`, `SETTLEWATCH_UPLOAD_STORE_
 
 `npx tsx scripts/verify-live.ts 5186278 4585694 601819` runs the app's own verifier against live signed records and confirms that the tamper test fails.
 
+**Old signing key.** The October 2026 test record `scripts/record-fixture.json` and the records behind the receipts anchored that month were signed by Predge key `13fa3d18a369e6c7`. That key was revoked on 21 October 2026 (reason in the [key registry](https://api.predge.io/.well-known/predge-keys.json): Railway environment variable breach). They are kept unchanged as history. A current verifier rejects them, so do not rely on their signatures.
+
 ## Feature status
 
 Every row below was run on a physical Android phone (Realme) with the 0.4.0 release APK.
