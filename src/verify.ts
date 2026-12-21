@@ -6,6 +6,17 @@ import { canonicalize } from "./canonical";
 import { KEYS_URL, PINNED_KID, PINNED_PUBLIC_KEY_HEX } from "./config";
 import type { Attestation, SettlementRisk } from "./api";
 
+/**
+ * The message `signature` covers, by the envelope `version` (canonicalization.md, section 4a). null for a version
+ * this app does not know. The version is read, never guessed, so a signature of one scheme never passes as the other.
+ */
+export function signedMessage(version: unknown, canonical: string): Uint8Array | null {
+  const bytes = utf8ToBytes(canonical);
+  if (version === "predge-attest-v1") return bytes;
+  if (version === "predge-attest-v2") return utf8ToBytes(`predge-attest-v2\n${bytesToHex(sha256(bytes))}`);
+  return null;
+}
+
 /** pass and fail are final. unknown means the check could not run (the key list was not reachable). */
 export type CheckStatus = "pass" | "fail" | "unknown";
 
@@ -259,7 +270,8 @@ export async function verifyRecord(r: SettlementRisk, opts: VerifyOptions = {}):
 
   let sigOk = false;
   try {
-    sigOk = nacl.sign.detached.verify(utf8ToBytes(canonical), hexToBytes(a.signature), hexToBytes(pub));
+    const message = signedMessage(a.version, canonical);
+    sigOk = message !== null && nacl.sign.detached.verify(message, hexToBytes(a.signature), hexToBytes(pub));
   } catch {
     sigOk = false;
   }
