@@ -871,12 +871,14 @@ import { detectLanguage, fmtDec as fmtDecRu, fmtNum as fmtNumRu, LANGS as LANGS_
   });
 }
 // ---- verification: freshness and the key list ----
-import { CLOCK_SKEW_MS, freshnessCheck, KEY_LIST_GRACE_MS, MAX_RECORD_AGE_MS, resetKeyListMemory, usableForReceipt, verifyRecord, VERIFY_CHECKS, type KeyListCache, type KeyListStore } from "../src/verify";
-import { PINNED_PUBLIC_KEY_HEX } from "../src/config";
+import { CLOCK_SKEW_MS, freshnessCheck, KEY_LIST_GRACE_MS, MAX_RECORD_AGE_MS, resetKeyListMemory, signedMessage, usableForReceipt, verifyRecord, VERIFY_CHECKS, type KeyListCache, type KeyListStore } from "../src/verify";
+import { PINNED_KID, PINNED_PUBLIC_KEY_HEX } from "../src/config";
 import { VERIFIED_CHECKS } from "../src/share/receipt";
-import recordFixture from "./record-fixture.json";
+import nacl from "tweetnacl";
+import recordFixture from "./record-fixture-v2.json";
+import revokedFixture from "./record-fixture.json"; // signed by kid 13fa3d18a369e6c7, revoked 21 Oct 2026
 const REC = recordFixture as unknown as import("../src/api").SettlementRisk;
-const SIGNED_AT = Date.parse("2026-10-12T13:15:17.617Z"); // issued_at inside the signed payload of the fixture
+const SIGNED_AT = Date.parse("2026-12-21T13:17:16.994Z"); // issued_at inside the signed payload of the fixture
 const memStore = (init: KeyListCache | null = null) => {
   let v = init;
   const st: KeyListStore & { value: () => KeyListCache | null } = { get: async () => v, set: async (x) => void (v = x), value: () => v };
@@ -909,7 +911,7 @@ at2("verify: a live signed record passes all 8 checks while fresh", async () => 
   assert.equal(VERIFIED_CHECKS, VERIFY_CHECKS);
   assert.ok(v.checks.every((c) => c.ok && c.status === "pass"), JSON.stringify(v.checks));
   assert.equal(v.verified, true);
-  assert.equal(v.signedAt, "2026-10-12T13:15:17.617Z");
+  assert.equal(v.signedAt, "2026-12-21T13:17:16.994Z");
   assert.equal(usableForReceipt(v, SIGNED_AT + 3_600_000), true);
   assert.equal(usableForReceipt(v, SIGNED_AT + MAX_RECORD_AGE_MS + 1), false, "a saved verification goes stale");
   assert.equal(usableForReceipt({ ...v, signedAt: undefined }, SIGNED_AT), false, "verifications from before 0.3.9 cannot back a receipt");
@@ -971,6 +973,36 @@ at2("verify: unreachable key list is unknown, never passed; verified only with a
   assert.equal(threw.checks[1].status, "unknown");
   resetKeyListMemory();
 });
+at2("verify: signature version is enforced and the revoked key never verifies", async () => {
+  const now = SIGNED_AT + 3_600_000;
+  const att = REC.attestation!;
+  assert.equal(att.version, "predge-attest-v2");
+  for (const version of ["predge-attest-v1", "predge-attest-v3", ""]) {
+    resetKeyListMemory();
+    const v = await verifyRecord({ ...REC, attestation: { ...att, version } }, { now, fetchKeys: listed, keyStore: memStore() });
+    assert.equal(v.checks[4].status, "fail", version);
+    assert.equal(v.verified, false, version);
+  }
+  const kp = nacl.sign.keyPair();
+  const v1 = signedMessage("predge-attest-v1", att.canonical)!;
+  const v2 = signedMessage("predge-attest-v2", att.canonical)!;
+  assert.equal(Buffer.from(v1).toString("utf8"), att.canonical);
+  assert.match(Buffer.from(v2).toString("utf8"), /^predge-attest-v2\n[0-9a-f]{64}$/);
+  assert.equal(nacl.sign.detached.verify(v2, nacl.sign.detached(v1, kp.secretKey), kp.publicKey), false);
+  assert.equal(nacl.sign.detached.verify(v1, nacl.sign.detached(v2, kp.secretKey), kp.publicKey), false);
+  // The October record: its v1 signature still checks, but the key was revoked, so it never verifies.
+  const oldRec = revokedFixture as unknown as typeof REC;
+  resetKeyListMemory();
+  const old = await verifyRecord(oldRec, {
+    now: Date.parse("2026-10-12T14:15:17.617Z"),
+    fetchKeys: async () => [oldRec.attestation!.public_key],
+    keyStore: memStore(),
+  });
+  assert.equal(old.checks[4].status, "pass");
+  assert.equal(old.checks[0].status, "fail");
+  assert.equal(old.verified, false);
+  resetKeyListMemory();
+});
 t("share card: the checks line uses the real count", () => {
   setLang("en");
   const base = { question: "Q", riskLevel: "caution", packHash: "f".repeat(64), signature: SIG, at: "2026-10-12T09:30:00.000Z" };
@@ -995,7 +1027,8 @@ const skrParams = {
   packHash: SKR_TX.packHash,
   createTreasuryAta: SKR_TX.createTreasuryAta,
 };
-const rcptMemo = memoText({ action: "watch", marketId: RCPT_TX.marketId, riskLevel: RCPT_TX.riskLevel, packHash: RCPT_TX.packHash });
+// This receipt went on chain in October 2026, so its memo names the key of that time.
+const rcptMemo = memoText({ action: "watch", marketId: RCPT_TX.marketId, riskLevel: RCPT_TX.riskLevel, packHash: RCPT_TX.packHash }).replace(PINNED_KID, "13fa3d18a369e6c7");
 const reason = (fn: () => unknown) => {
   try {
     fn();

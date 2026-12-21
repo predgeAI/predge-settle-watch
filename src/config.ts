@@ -3,8 +3,8 @@ export const KEYS_URL = `${PREDGE_API}/.well-known/predge-keys.json`;
 
 // Pinned Predge attestation key (production). The app also checks that the key is
 // listed as active in KEYS_URL, but a pack signed by any other key never verifies.
-export const PINNED_KID = "13fa3d18a369e6c7";
-export const PINNED_PUBLIC_KEY_HEX = "13fa3d18a369e6c71bf941563ba47822b30182273d5106a0e8fb61c5016352d9";
+export const PINNED_KID = "998912866a4361a5";
+export const PINNED_PUBLIC_KEY_HEX = "998912866a4361a5da16d95853d406c7b78b3887d45ff49c369db927c643aeed";
 
 /** Number of checks verifyRecord (src/verify.ts) runs on a signed record. All pass on a fully verified record. */
 export const VERIFY_CHECKS = 8;

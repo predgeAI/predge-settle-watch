@@ -1,6 +1,6 @@
 # Receipts and SKR
 
-Settle Watch builds two kinds of Solana transaction. Both start from a record that `verifyRecord` ([src/verify.ts](../src/verify.ts)) verified and whose signed time is still at most 24 h old when the user taps (`usableForReceipt`). Both carry the same hash: `packHash = sha256(attestation.canonical)` in lowercase hex, which is the sha256 of the exact bytes Predge signed.
+Settle Watch builds two kinds of Solana transaction. Both start from a record that `verifyRecord` ([src/verify.ts](../src/verify.ts)) verified and whose signed time is still at most 24 h old when the user taps (`usableForReceipt`). Both carry the same hash: `packHash = sha256(attestation.canonical)` in lowercase hex, the hash of the exact text Predge signed.
 
 ## 1. Watch receipt (devnet or mainnet)
 
@@ -18,7 +18,7 @@ predge-settle-watch v1 <action> market=<market_id> risk=<risk_level> pack=sha256
 | `market_id` | `^\d{1,12}$`, Polymarket numeric market id |
 | `risk_level` | `^(ok\|watch\|caution\|resolved)$` |
 | `packHash` | `^[0-9a-f]{64}$` |
-| `kid` | constant `13fa3d18a369e6c7` |
+| `kid` | constant `998912866a4361a5` (`13fa3d18a369e6c7` in receipts made before that key was replaced) |
 
 If any field fails its pattern, `memoText` throws and nothing is signed.
 

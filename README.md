@@ -109,7 +109,7 @@ flowchart LR
     OO[UMA Optimistic Oracle]
     AD[Polymarket UMA CTF adapter]
   end
-  API["Predge API<br/>GET /v1/settlement-risk/:market<br/>ed25519 over canonical JSON<br/>kid 13fa3d18a369e6c7"]
+  API["Predge API<br/>GET /v1/settlement-risk/:market<br/>ed25519 over canonical JSON<br/>kid 998912866a4361a5"]
   KEYS["/.well-known/predge-keys.json"]
   subgraph Phone["Settle Watch on Android"]
     W["watcher.ts<br/>60 s poll, background task,<br/>alerts, digest, widget"]
